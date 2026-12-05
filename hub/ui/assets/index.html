@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Palimpsest — Мастер модов</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">PALIM</div>
+        <div>
+          <div class="brand-title">Palimpsest</div>
+          <div class="brand-sub">Изолированная песочница без риска для оригинальной игры</div>
+        </div>
+      </div>
+
+      <nav class="stepper" aria-label="Этапы">
+        <button class="step-pill active" id="nav-step-1" data-screen="screen-games">1. Игра / Набросок</button>
+        <button class="step-pill" id="nav-step-2" data-screen="screen-setup" disabled>2. Песочница</button>
+        <button class="step-pill" id="nav-step-3" data-screen="screen-draft" disabled>3. Мод и запуск</button>
+      </nav>
+
+      <div class="hero-actions">
+        <button class="step-pill" id="btn-open-modules" title="Управление модулями движков">Модули: 0</button>
+        <div class="dotnet-pill" id="dotnet-pill">
+          <span class="dot" id="dotnet-dot"></span>
+          <span id="dotnet-text">.NET SDK: проверка...</span>
+          <button class="btn btn-xs btn-accent hidden" id="btn-install-dotnet">Установить необходимое</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div id="toast-box" class="toast hidden"></div>
+
+      <!-- SCREEN 1: Games Auto-scan & My Drafts -->
+      <section id="screen-games" class="screen active">
+        <div class="hero-row">
+          <div>
+            <h1>Выберите игру для мода</h1>
+            <p class="muted">Оригинальная папка игры в Steam никогда не изменяется. Все моды живут в безопасной песочнице.</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-secondary" id="btn-rescan">Обновить список</button>
+            <button class="btn btn-primary" id="btn-add-folder">+ Добавить папку вручную</button>
+          </div>
+        </div>
+
+        <div id="turnkey-onboarding-banner" class="panel hidden">
+          <div class="panel-header">
+            <h2>Быстрый старт «под ключ»</h2>
+            <span class="badge badge-warn">Требуется настройка</span>
+          </div>
+          <p class="muted small" id="onboarding-status-text">Для работы с играми установите движковый модуль (например, Palim: Unity), проверьте .NET SDK 8.0+ и выберите ИИ-провайдер.</p>
+          <div class="hero-actions" id="onboarding-actions">
+            <span id="onboarding-catalog-buttons" class="hero-actions"></span>
+            <button class="btn btn-secondary" id="btn-onboarding-open-modules">Модули, совместимость и провайдер</button>
+          </div>
+        </div>
+
+        <div id="drafts-section" class="panel hidden">
+          <div class="panel-header">
+            <h2>Мои наброски</h2>
+            <span class="muted">Незавершённые моды и песочницы</span>
+          </div>
+          <div id="drafts-list" class="drafts-grid"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Найденные игры</h2>
+            <span class="muted" id="games-count-label">Сканирование...</span>
+          </div>
+          <div id="games-grid" class="games-grid"></div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: Sandbox & Saves Wizard -->
+      <section id="screen-setup" class="screen">
+        <div class="hero-row">
+          <div>
+            <button class="btn btn-ghost btn-sm" id="btn-back-to-games">&larr; Назад к выбору игры</button>
+            <h1 id="setup-game-title">Подготовка песочницы</h1>
+            <p class="muted" id="setup-game-meta"></p>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <h2>1. Изоляция игры и место на диске</h2>
+            <div class="field">
+              <label for="input-mod-name">Название вашего мода (латиницей)</label>
+              <input type="text" id="input-mod-name" placeholder="MyCoolMod" />
+            </div>
+
+            <div class="field">
+              <label>Режим песочницы</label>
+              <div class="radio-group">
+                <label class="radio-card">
+                  <input type="radio" name="sandbox-mode" value="auto" checked />
+                  <div>
+                    <strong>Hardlink (экономит место)</strong>
+                    <div class="muted small">Неизменяемые файлы игры не дублируются на том же диске. Конфиги и загрузчик модов остаются отдельными.</div>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="sandbox-mode" value="copy" />
+                  <div>
+                    <strong>Полная копия</strong>
+                    <div class="muted small">Полностью независимая копия игры (автоматически выбирается для другого диска).</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Папка песочницы</label>
+              <div class="input-with-btn">
+                <input type="text" id="input-sandbox-dir" placeholder="Оставьте пустым для автоматического пути" />
+                <button class="btn btn-secondary" id="btn-change-sandbox-dir">Изменить</button>
+              </div>
+            </div>
+
+            <div class="math-box" id="disk-math-box">
+              <div class="math-row"><span>Размер чистой игры:</span><strong id="math-game-size">—</strong></div>
+              <div class="math-row"><span>Режим изоляции:</span><strong id="math-mode">—</strong></div>
+              <div class="math-row"><span>Займёт на диске:</span><strong id="math-need">—</strong></div>
+              <div class="math-row"><span>Останется свободно:</span><strong id="math-free">—</strong></div>
+              <div id="math-warning" class="warn-banner hidden"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>2. Сохранения игры</h2>
+            <p class="muted small" id="saves-discovery-msg">Поиск папки сохранений...</p>
+
+            <div id="saves-candidates-box" class="hidden field">
+              <label>Найденные варианты:</label>
+              <div id="saves-candidates-list" class="chips-col"></div>
+            </div>
+
+            <div class="field">
+              <label>Текущая папка сохранений</label>
+              <div class="input-with-btn">
+                <input type="text" id="input-save-dir" placeholder="Не найдено автоматически — выберите папку" />
+                <button class="btn btn-secondary" id="btn-pick-save-dir">Указать...</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Как обращаться с сохранениями в песочнице</label>
+              <div class="radio-group">
+                <label class="radio-card">
+                  <input type="radio" name="save-mode" value="fork" checked />
+                  <div>
+                    <strong>Форк (продолжить с текущими)</strong>
+                    <div class="muted small">Сделает резервную копию ваших сейвов и позволит играть с текущим прогрессом.</div>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="save-mode" value="clean" />
+                  <div>
+                    <strong>Чистый лист</strong>
+                    <div class="muted small">Сделает резервную копию и временно очистит сейвы для тестов (можно откатить в 1 клик).</div>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="save-mode" value="none" />
+                  <div>
+                    <strong>Не трогать сохранения</strong>
+                    <div class="muted small">Пропустить резервное копирование сохранений.</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel setup-footer">
+          <details class="spoiler">
+            <summary>Технические детали (для продвинутых)</summary>
+            <div class="muted small spoiler-body">
+              <p>Palimpsest создаст чистую песочницу без чужих модов, подготовит изоляцию запусков и сохранений, установит загрузчик модов и DevMCP через выбранный модуль движка и построит базу знаний игры.</p>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="chk-run-index" checked />
+                <span>Построить базу знаний классов игры (INDEX-LLM.md) сразу</span>
+              </label>
+            </div>
+          </details>
+          <button class="btn btn-primary btn-lg" id="btn-create-draft">Установить всё и создать черновик</button>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: Draft Workbench -->
+      <section id="screen-draft" class="screen">
+        <div class="hero-row">
+          <div>
+            <button class="btn btn-ghost btn-sm" id="btn-back-from-draft">&larr; Все игры и наброски</button>
+            <h1 id="draft-title">Черновик мода</h1>
+            <p class="muted" id="draft-subtitle"></p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-secondary" id="btn-open-export">Экспорт / Опубликовать</button>
+            <button class="btn btn-danger-outline" id="btn-delete-draft">Удалить черновик</button>
+          </div>
+        </div>
+
+        <div class="next-banner" id="next-steps-banner">
+          <div class="next-badge">Что делать дальше</div>
+          <div id="next-steps-text">Опишите идею мода ниже, выберите ваш ИИ-инструмент и нажмите «Запустить ИИ».</div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <h2>1. Идея мода и запуск ИИ</h2>
+            <div class="field">
+              <label for="input-brief">Что должен делать мод?</label>
+              <textarea id="input-brief" rows="4" placeholder="Например: ускорить бег персонажа в 2 раза и добавить горячую клавишу F5 для пополнения выносливости"></textarea>
+              <div class="chips-row" id="brief-chips">
+                <button class="chip" data-text="Добавить горячую клавишу F5 для быстрого сохранения / восстановления здоровья">+ Горячая клавиша</button>
+                <button class="chip" data-text="Изменить баланс скорости передвижения и прыжка игрока">+ Физика / Скорость</button>
+                <button class="chip" data-text="Показать компактный счётчик характеристик в углу экрана через OnGUI">+ Простой HUD</button>
+              </div>
+              <div class="row-end">
+                <button class="btn btn-secondary btn-sm" id="btn-save-brief">Сохранить брифинг</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Выберите ИИ-инструмент (работает по вашей подписке без API-ключа)</label>
+              <div id="providers-list" class="providers-grid"></div>
+            </div>
+
+            <div class="row-between">
+              <button class="btn btn-primary" id="btn-launch-ai" disabled>Запустить выбранный ИИ</button>
+              <button class="btn btn-ghost btn-sm" id="btn-open-draft-dir">Открыть папку черновика</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>2. Сборка, тест в песочнице и логи</h2>
+            <div class="actions-grid">
+              <button class="btn btn-secondary" id="btn-build-mod">Собрать мод (.NET)</button>
+              <button class="btn btn-primary" id="btn-launch-game">Запустить игру</button>
+              <button class="btn btn-secondary" id="btn-stop-game">Остановить игру</button>
+              <button class="btn btn-secondary hidden" id="btn-restore-saves">Восстановить сейвы</button>
+            </div>
+
+            <div class="tabs-bar">
+              <button class="tab-btn active" data-tab="tab-log">Лог рантайма</button>
+              <button class="tab-btn" data-tab="tab-index">Классы игры (INDEX-LLM)</button>
+              <button class="tab-btn" data-tab="tab-tech">Технические детали</button>
+            </div>
+
+            <div id="tab-log" class="tab-pane active">
+              <div class="row-between mb-sm">
+                <span class="muted small" id="log-status">Лог ещё не загружен</span>
+                <button class="btn btn-xs btn-secondary" id="btn-refresh-log">Обновить лог</button>
+              </div>
+              <pre class="code-box" id="log-output">Запустите игру в песочнице, чтобы увидеть вывод рантайма и модов.</pre>
+            </div>
+
+            <div id="tab-index" class="tab-pane">
+              <div class="input-with-btn mb-sm">
+                <input type="text" id="input-index-query" placeholder="Поиск классов или методов (например, Player, Health)..." />
+                <button class="btn btn-xs btn-secondary" id="btn-search-index">Найти</button>
+              </div>
+              <pre class="code-box" id="index-output">Нажмите «Найти» для просмотра проиндексированных классов игры.</pre>
+            </div>
+
+            <div id="tab-tech" class="tab-pane">
+              <div id="tech-details-box" class="tech-box"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- EXPORT MODAL -->
+    <div id="modal-export" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Экспорт и публикация мода</h2>
+          <button class="btn btn-ghost btn-sm" id="btn-close-export">&times;</button>
+        </div>
+
+        <div id="pre-export-warnings" class="warn-list"></div>
+
+        <div class="field">
+          <label for="export-desc">Краткое описание мода</label>
+          <textarea id="export-desc" rows="2" placeholder="Опишите, что меняет мод и как им пользоваться"></textarea>
+        </div>
+        <div class="field">
+          <label for="export-author">Автор</label>
+          <input type="text" id="export-author" value="Mod Author" />
+        </div>
+
+        <div class="checks-col">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="export-include-source" checked />
+            <span>Приложить открытый исходный код (.cs)</span>
+          </label>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="export-include-license" checked />
+            <span>Вложить лицензию MIT (LICENSE)</span>
+          </label>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="export-include-bepinex" />
+            <span>Вложить загрузчик модов в ZIP (если у друга чистая игра)</span>
+          </label>
+        </div>
+
+        <div id="export-modal-status" class="toast hidden"></div>
+
+        <div class="export-actions">
+          <button class="btn btn-primary" id="btn-export-zip">Скинуть другу / опубликовать (.zip)</button>
+          <button class="btn btn-secondary" id="btn-promote-github">Повысить до проекта (для GitHub)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DELETE MODAL -->
+    <div id="modal-delete" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Удалить черновик?</h2>
+          <button class="btn btn-ghost btn-sm" id="btn-close-delete">&times;</button>
+        </div>
+        <p class="muted">Будет удалён черновик и его изолированная песочница. Оригинальная папка игры в Steam останется нетронутой.</p>
+        <label class="checkbox-inline mb-sm hidden" id="delete-restore-wrap">
+          <input type="checkbox" id="delete-restore-saves" checked />
+          <span>Восстановить исходные сохранения из резервной копии</span>
+        </label>
+        <div class="export-actions">
+          <button class="btn btn-danger" id="btn-confirm-delete">Удалить навсегда</button>
+          <button class="btn btn-secondary" id="btn-cancel-delete">Отмена</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODULES MODAL -->
+    <div id="modal-modules" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Подключённые модули Palim</h2>
+          <button class="btn btn-ghost btn-sm" id="btn-close-modules">&times;</button>
+        </div>
+        <p class="muted small">Хаб работает с любыми движковыми модулями через <code>palim-module.json</code>. Для разработки можно указать локальную папку <code>dev-override</code>.</p>
+        <div id="compatibility-box" class="math-box mb-sm">
+          <div class="row-between">
+            <strong>Совместимость и окружение</strong>
+            <button class="btn btn-xs btn-secondary" id="btn-check-compatibility">Проверить</button>
+          </div>
+          <div id="compatibility-summary" class="muted small">Загрузка статуса...</div>
+        </div>
+        <div class="field">
+          <label for="default-provider-select">ИИ-провайдер по умолчанию</label>
+          <select id="default-provider-select"></select>
+        </div>
+        <div id="modules-list" class="checks-col"></div>
+        <div id="catalog-section" class="checks-col mt-sm"></div>
+        <div class="export-actions">
+          <button class="btn btn-secondary" id="btn-set-dev-override">Подключить dev-override...</button>
+          <button class="btn btn-secondary" id="btn-install-module-dir">Установить папку...</button>
+          <button class="btn btn-secondary" id="btn-install-module-zip">Установить ZIP...</button>
+          <button class="btn btn-primary" id="btn-check-module-updates">Проверить обновления</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
